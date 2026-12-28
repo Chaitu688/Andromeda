@@ -62,7 +62,7 @@ enum StealthInstaller {
     private static let plistName = "AndromedaStealth.plist"
     private static let destinationPath = "/var/jb/Library/MobileSubstrate/DynamicLibraries"
     private static let markerKey = "AndromedaStealthInstalledVersion"
-    private static let version = "2"
+    private static let version = "3"
 
     static func ensureInstalled() {
         guard FileManager.default.fileExists(atPath: "/var/jb"),

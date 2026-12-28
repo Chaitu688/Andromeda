@@ -2,6 +2,8 @@
 #import <CoreLocation/CoreLocation.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <string.h>
+#import <unistd.h>
 
 // Loads into locationd only. Andromeda's CLSimulationManager makes locationd
 // deliver CLLocation objects whose sourceInformation says "simulated by
@@ -172,6 +174,39 @@ static void AJEncodeSourceInformation(id self, SEL _cmd, NSCoder *coder) {
     ((void (*)(id, SEL, NSCoder *))AJOriginalSourceEncode)(self, _cmd, coder);
 }
 
+static BOOL AJIsLocationd(void) {
+    const char *name = getprogname();
+    return name && strcmp(name, "locationd") == 0;
+}
+
+static IMP AJOriginalLocationFlag;
+static BOOL AJLocationFlag(id self, SEL _cmd) {
+    return NO;
+}
+
+static IMP AJOriginalLocationSourceInformation;
+static id AJLocationSourceInformation(id self, SEL _cmd) {
+    CLLocationSourceInformation *clean = AJCleanSourceInformation();
+    if (clean) {
+        return clean;
+    }
+    return ((id (*)(id, SEL))AJOriginalLocationSourceInformation)(self, _cmd);
+}
+
+static IMP AJOriginalSourceFlag;
+static BOOL AJSourceFlag(id self, SEL _cmd) {
+    return NO;
+}
+
+static void AJReplace(Class cls, SEL selector, IMP replacement, IMP *original) {
+    Method method = class_getInstanceMethod(cls, selector);
+    if (!method) {
+        return;
+    }
+    *original = method_getImplementation(method);
+    method_setImplementation(method, replacement);
+}
+
 __attribute__((constructor)) static void AJInstallStealth(void) {
     Class location = NSClassFromString(@"CLLocation");
     if (location) {
@@ -179,6 +214,16 @@ __attribute__((constructor)) static void AJInstallStealth(void) {
         if (encode) {
             AJOriginalLocationEncode = method_getImplementation(encode);
             method_setImplementation(encode, (IMP)AJEncodeLocation);
+        }
+
+        if (!AJIsLocationd()) {
+            // App-side fallback: covers apps even if locationd injection is unavailable.
+            AJReplace(location, NSSelectorFromString(@"isSimulatedBySoftware"),
+                      (IMP)AJLocationFlag, &AJOriginalLocationFlag);
+            AJReplace(location, NSSelectorFromString(@"isFromSimulator"),
+                      (IMP)AJLocationFlag, &AJOriginalLocationFlag);
+            AJReplace(location, NSSelectorFromString(@"sourceInformation"),
+                      (IMP)AJLocationSourceInformation, &AJOriginalLocationSourceInformation);
         }
     }
 
@@ -188,6 +233,13 @@ __attribute__((constructor)) static void AJInstallStealth(void) {
         if (encode) {
             AJOriginalSourceEncode = method_getImplementation(encode);
             method_setImplementation(encode, (IMP)AJEncodeSourceInformation);
+        }
+
+        if (!AJIsLocationd()) {
+            AJReplace(source, NSSelectorFromString(@"isSimulatedBySoftware"),
+                      (IMP)AJSourceFlag, &AJOriginalSourceFlag);
+            AJReplace(source, NSSelectorFromString(@"isProducedByAccessory"),
+                      (IMP)AJSourceFlag, &AJOriginalSourceFlag);
         }
     }
 }
