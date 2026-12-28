@@ -22,7 +22,8 @@ still requires testing; a successful compile does not prove installation or GPS 
 
 ## What the workflow does
 
-- Uses the `macos-15` runner with Xcode 16.4.
+- Uses the `macos-15-intel` runner with Xcode 16.4. The first ARM runner attempt
+  was cancelled by GitHub before execution because no hosted runner could acquire it.
 - Compiles and runs the actual shared Swift movement code against direction, speed,
   dateline, polar, invalid-input and elapsed-time checks.
 - Resolves the existing pinned AlertKit package and builds the Geranium app in Release.
