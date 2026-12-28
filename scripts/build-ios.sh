@@ -32,6 +32,16 @@ mkdir -p build/staging/Payload
 ditto build/DerivedData/Build/Products/Release-iphoneos/Geranium.app "$app"
 chmod 755 "$app/Geranium" "$app/GeraniumRootHelper"
 
+# Bundle the system-wide simulated-location hider; the app installs it into
+# ElleKit's DynamicLibraries directory and restarts locationd on first use.
+sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+xcrun --sdk iphoneos clang -target arm64e-apple-ios15.0 -isysroot "$sdk" \
+  -fobjc-arc -fmodules -dynamiclib \
+  Overlay/Stealth/Stealth.m \
+  -framework Foundation -framework CoreLocation \
+  -o "$app/AndromedaStealth.dylib"
+cp Overlay/Stealth/AndromedaStealth.plist "$app/AndromedaStealth.plist"
+
 # Sign nested code before the enclosing executable. Preserve the bundled helper signature.
 while IFS= read -r -d '' library; do
   ldid -S "$library"
@@ -60,6 +70,7 @@ git -C RootHelper archive --format=tar.gz --prefix=RootHelper/ HEAD \
   echo 'Cross-app display requires the separately built rootless Andromeda Overlay DEB.'
   echo 'Device verification is required before treating the overlay as functional.'
   echo 'RootHelper binary: unchanged from upstream; not rebuilt by this workflow.'
+  echo 'Stealth: bundled locationd filter dylib; app installs it into /var/jb and restarts locationd.'
   echo 'Installation replaces the app with the same bundle identifier; export bookmarks first.'
 } > build/artifacts/build-info.txt
 (cd build/artifacts && shasum -a 256 *.tipa *.tar.gz build-info.txt > SHA256SUMS)

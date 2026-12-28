@@ -35,20 +35,31 @@ xcrun --sdk iphoneos swiftc -swift-version 5 -O -emit-library -parse-as-library 
   -o "$lib/AndromedaOverlay.dylib"
 ldid -S "$lib/AndromedaOverlay.dylib"
 
+xcrun --sdk iphoneos clang -target arm64e-apple-ios15.0 -isysroot "$sdk" \
+  -fobjc-arc -fmodules -dynamiclib \
+  Overlay/Stealth/Stealth.m \
+  -framework Foundation -framework CoreLocation \
+  -o "$lib/AndromedaStealth.dylib"
+ldid -S "$lib/AndromedaStealth.dylib"
+
 cp Overlay/Package/AndromedaOverlay.plist "$lib/AndromedaOverlay.plist"
+cp Overlay/Stealth/AndromedaStealth.plist "$lib/AndromedaStealth.plist"
 cp Overlay/Package/com.chaitu.andromeda.overlay.plist "$stage/var/jb/Library/LaunchDaemons/"
 cp Overlay/Package/control Overlay/Package/postinst Overlay/Package/prerm "$stage/DEBIAN/"
 chmod 755 "$stage" "$stage/DEBIAN" "$stage/DEBIAN/postinst" "$stage/DEBIAN/prerm" "$service"
 chmod 644 "$stage/DEBIAN/control" "$lib/AndromedaOverlay.plist" \
+  "$lib/AndromedaStealth.plist" \
   "$stage/var/jb/Library/LaunchDaemons/com.chaitu.andromeda.overlay.plist"
 plutil -lint "$lib/AndromedaOverlay.plist" \
+  "$lib/AndromedaStealth.plist" \
   "$stage/var/jb/Library/LaunchDaemons/com.chaitu.andromeda.overlay.plist"
-dpkg-deb --root-owner-group -Zgzip --build "$stage" build/artifacts/Andromeda-overlay_0.2.0_iphoneos-arm64.deb
+dpkg-deb --root-owner-group -Zgzip --build "$stage" build/artifacts/Andromeda-overlay_0.3.0_iphoneos-arm64.deb
 {
   echo "Revision: $(git rev-parse HEAD)"
   xcodebuild -version
   echo 'Companion: rootless arm64e SpringBoard UI, arm64 simulation service.'
+  echo 'Stealth: locationd filter dylib that clears CLLocation simulated-source flags system-wide.'
   echo 'Source: Andromeda-source.tar.gz from the matching application build.'
-  echo 'Device validation pending: display, touch routing, lock state, private simulation API.'
+  echo 'Device validation pending: display, touch routing, lock state, private simulation API, stealth flags.'
 } > build/artifacts/overlay-build-info.txt
 (cd build/artifacts && shasum -a 256 *.deb > OVERLAY-SHA256SUMS)

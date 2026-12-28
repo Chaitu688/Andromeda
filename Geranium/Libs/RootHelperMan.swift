@@ -51,4 +51,7 @@ class RootHelper {
         let code = spawnRoot(rootHelperPath, ["", "", ""], nil, nil)
         return String(code)
     }
+    static func runAsRoot(_ path: String, _ arguments: [String]) -> Int32 {
+        return spawnRoot(path, arguments, nil, nil)
+    }
 }
