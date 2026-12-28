@@ -158,10 +158,10 @@ static BOOL DeviceLocked(void) {
         [self.joystick didMoveToParentViewController:self];
     }
 
-    NSArray *symbols = @[@"mappin.and.ellipse", @"speedometer", @"slider.horizontal.3", @"gamecontroller", @"pause.fill", @"stop.fill"];
-    NSArray *labels = @[@"Teleport", @"Speed", @"Appearance", @"Show joystick", @"Pause", @"Stop"];
+    NSArray *symbols = @[@"mappin.and.ellipse", @"speedometer", @"slider.horizontal.3", @"gamecontroller", @"pause.fill", @"stop.fill", @"map.fill"];
+    NSArray *labels = @[@"Teleport", @"Speed", @"Appearance", @"Show joystick", @"Pause", @"Stop", @"Map"];
     NSMutableArray *buttons = [NSMutableArray new];
-    for (NSInteger i = 0; i < 6; i++) {
+    for (NSInteger i = 0; i < labels.count; i++) {
         AJMenuButton *button = [[AJMenuButton alloc] initWithFrame:CGRectZero];
         button.tag = i;
         button.icon.image = [UIImage systemImageNamed:symbols[i]];
@@ -173,6 +173,7 @@ static BOOL DeviceLocked(void) {
     }
     self.actions = buttons;
     self.optionsCard = [UIView new];
+    self.optionsCard.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
     self.optionsCard.backgroundColor = UIColor.whiteColor;
     self.optionsCard.layer.cornerRadius = 16;
     self.optionsCard.clipsToBounds = YES;
@@ -227,8 +228,13 @@ static BOOL DeviceLocked(void) {
     [self constrain:self.stick inArea:area];
     [self.bubble setImage:[UIImage systemImageNamed:self.expanded ? @"xmark" : @"location.fill"] forState:UIControlStateNormal];
     self.bubble.accessibilityLabel = self.expanded ? @"Collapse floating controls" : @"Expand floating controls";
-    CGFloat height = 6 * 44 + 5 * 8;
-    CGFloat width = self.optionsVisible ? 44 : 164;
+    NSInteger count = self.actions.count;
+    // Keep all seven actions reachable on short landscape screens.
+    NSInteger columns = count * 52 - 8 > area.size.height - 12 ? 2 : 1;
+    NSInteger rows = (count + columns - 1) / columns;
+    CGFloat height = rows * 52 - 8;
+    CGFloat buttonWidth = self.optionsVisible || columns > 1 ? 44 : 164;
+    CGFloat width = columns * (buttonWidth + 8) - 8;
     BOOL leftLabels = self.bubble.center.x > CGRectGetMidX(area);
     CGFloat x = leftLabels ? self.bubble.center.x + 22 - width : self.bubble.center.x - 22;
     CGFloat y = CGRectGetMaxY(self.bubble.frame) + 10;
@@ -242,7 +248,7 @@ static BOOL DeviceLocked(void) {
     y = MIN(MAX(y, CGRectGetMinY(area) + 6), MAX(CGRectGetMinY(area) + 6, CGRectGetMaxY(area) - height - 6));
     for (NSInteger i = 0; i < self.actions.count; i++) {
         AJMenuButton *button = self.actions[i];
-        button.frame = CGRectMake(x, y + i * 52, width, 44);
+        button.frame = CGRectMake(x + (i / rows) * (buttonWidth + 8), y + (i % rows) * 52, buttonWidth, 44);
         button.labelOnLeft = leftLabels;
         button.hidden = !self.expanded;
         button.alpha = opacity;
@@ -281,12 +287,18 @@ static BOOL DeviceLocked(void) {
     [self pauseInput];
     if (sender.tag < 3) {
         NSArray *sections = @[@"teleport", @"speed", @"appearance"];
+        NSArray *titles = @[@"Teleport", @"Speed", @"Appearance"];
         [Factory() showSection:sections[sender.tag]];
+        self.cardTitle.text = titles[sender.tag];
         self.optionsVisible = YES;
     } else if (sender.tag == 3) {
         [Factory() toggleJoystick];
     } else if (sender.tag == 4) {
         [Factory() togglePause];
+    } else if (sender.tag == 6) {
+        [Factory() showSection:@"map"];
+        self.cardTitle.text = @"Map";
+        self.optionsVisible = YES;
     } else {
         requestedVisible = NO;
         self.view.window.hidden = YES;

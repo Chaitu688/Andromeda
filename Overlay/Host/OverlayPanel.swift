@@ -1,5 +1,6 @@
 import SwiftUI
 import CoreLocation
+import MapKit
 
 private let preferencesChanged = Notification.Name("AndromedaOverlayPreferencesChanged")
 
@@ -15,7 +16,6 @@ private final class OverlayPreferences: ObservableObject {
         didSet { NotificationCenter.default.post(name: preferencesChanged, object: nil) }
     }
     @Published var section = "teleport"
-    @Published var sectionRequest = UUID()
 }
 
 private final class OverlaySession: ObservableObject {
@@ -102,7 +102,13 @@ private final class OverlaySession: ObservableObject {
         active = generation != nil && !preferences.paused && preferences.options.joystickVisible && !busy
     }
 
-    var readyToTeleport: Bool { target != nil && generation != nil && !busy }
+    var canTeleport: Bool { generation != nil && !busy }
+    var readyToTeleport: Bool { target != nil && canTeleport }
+
+    func teleport(to point: FloatingCoordinate) {
+        target = point
+        teleport()
+    }
 
     func teleport() {
         guard let point = target, let token = generation, !busy else { return }
@@ -161,31 +167,144 @@ private struct OverlayStick: View {
     }
 }
 
+private struct OverlayMapCanvas: UIViewRepresentable {
+    var coordinate: CLLocationCoordinate2D
+    @Binding var selection: FloatingCoordinate?
+    var recenterRequest: UUID
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> MKMapView {
+        let map = MKMapView(frame: .zero)
+        map.setRegion(MKCoordinateRegion(center: coordinate,
+            span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)), animated: false)
+        context.coordinator.current.title = "Simulated location"
+        context.coordinator.current.coordinate = coordinate
+        context.coordinator.destination.title = "Teleport destination"
+        map.addAnnotation(context.coordinator.current)
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
+        tap.cancelsTouchesInView = false
+        tap.delegate = context.coordinator
+        map.addGestureRecognizer(tap)
+        map.accessibilityLabel = "Location map"
+        map.accessibilityHint = "Tap a destination, then use Teleport here below the map."
+        return map
+    }
+
+    func updateUIView(_ map: MKMapView, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.parent = self
+        coordinator.current.coordinate = coordinate
+        if let point = selection {
+            coordinator.destination.coordinate = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+            if !map.annotations.contains(where: { $0 === coordinator.destination }) {
+                map.addAnnotation(coordinator.destination)
+            }
+        } else {
+            map.removeAnnotation(coordinator.destination)
+        }
+        if coordinator.lastRecenter != recenterRequest {
+            coordinator.lastRecenter = recenterRequest
+            map.setCenter(coordinate, animated: true)
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var parent: OverlayMapCanvas
+        var lastRecenter: UUID
+        let current = MKPointAnnotation()
+        let destination = MKPointAnnotation()
+
+        init(_ parent: OverlayMapCanvas) {
+            self.parent = parent
+            lastRecenter = parent.recenterRequest
+        }
+
+        @objc func tapped(_ gesture: UITapGestureRecognizer) {
+            guard gesture.state == .ended, let map = gesture.view as? MKMapView else { return }
+            let point = map.convert(gesture.location(in: map), toCoordinateFrom: map)
+            guard CLLocationCoordinate2DIsValid(point) else { return }
+            parent.selection = FloatingCoordinate(latitude: point.latitude, longitude: point.longitude)
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRequireFailureOf otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            // Let the map's double-tap zoom finish without selecting a destination.
+            (otherGestureRecognizer as? UITapGestureRecognizer)?.numberOfTapsRequired == 2
+        }
+    }
+}
+
+private struct OverlayMapPanel: View {
+    @ObservedObject var session: OverlaySession
+    @State private var selection: FloatingCoordinate?
+    @State private var recenterRequest = UUID()
+    @State private var attemptedTeleport = false
+
+    private var current: FloatingCoordinate {
+        FloatingCoordinate(latitude: session.coordinate.latitude, longitude: session.coordinate.longitude)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            OverlayMapCanvas(coordinate: session.coordinate, selection: $selection,
+                             recenterRequest: recenterRequest)
+            .frame(height: 240).cornerRadius(10)
+            Text(selection == nil ? "Tap the map to choose a destination." : "Selected destination")
+            Text((selection ?? current).formatted)
+                .font(.system(size: 12, design: .monospaced))
+                .textSelection(.enabled)
+            if let point = selection {
+                HStack {
+                    Button(session.busy ? "Teleporting…" : "Teleport here") {
+                        attemptedTeleport = true
+                        session.teleport(to: point)
+                    }
+                        .foregroundColor(.white).buttonStyle(.borderedProminent)
+                        .disabled(!session.canTeleport)
+                    Button("Clear") { selection = nil }.buttonStyle(.bordered)
+                }
+                if attemptedTeleport {
+                    Text(session.busy ? "Teleporting…" : session.message)
+                        .font(.system(size: 11)).foregroundColor(Color(white: 0.35))
+                }
+            }
+            Button(action: { recenterRequest = UUID() }) {
+                Label("Center on simulated location", systemImage: "location.fill")
+            }
+            .foregroundColor(Color(red: 0.16, green: 0.40, blue: 0.82))
+            .buttonStyle(.bordered)
+        }
+        .onChange(of: selection) { _ in attemptedTeleport = false }
+    }
+}
+
 private struct OverlayOptionsPanel: View {
     @ObservedObject var session: OverlaySession
     @ObservedObject var preferences: OverlayPreferences
-    private let blue = Color(red: 0.30, green: 0.55, blue: 0.96)
+    private let blue = Color(red: 0.16, green: 0.40, blue: 0.82)
+    private let ink = Color(white: 0.12)
     private let speeds = [5.0, 12, 25, 60]
     private let labels = ["Walk", "Run", "Bike", "Car"]
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    teleportSection.id("teleport")
-                    Divider()
-                    speedSection.id("speed")
-                    Divider()
-                    appearanceSection.id("appearance")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                switch preferences.section {
+                case "map": OverlayMapPanel(session: session)
+                case "speed": speedSection
+                case "appearance": appearanceSection
+                default: teleportSection
                 }
-                .font(.system(size: 13)).padding(14)
             }
-            .onAppear { proxy.scrollTo(preferences.section, anchor: .top) }
-            .onChange(of: preferences.sectionRequest) { _ in
-                DispatchQueue.main.async { proxy.scrollTo(preferences.section, anchor: .top) }
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .font(.system(size: 13)).padding(14)
         }
-        .tint(blue).background(Color.white).preferredColorScheme(.light)
+        .id(preferences.section)
+        .foregroundColor(ink)
+        .tint(blue).background(Color.white)
+        .environment(\.colorScheme, .light)
+        .preferredColorScheme(.light)
     }
     private var teleportSection: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -195,11 +314,13 @@ private struct OverlayOptionsPanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading).padding(10)
                 .background(Color(white: 0.95)).cornerRadius(8)
             HStack {
-                Button("Paste", action: session.pasteCoordinates).buttonStyle(.bordered)
+                Button("Paste", action: session.pasteCoordinates)
+                    .foregroundColor(blue).buttonStyle(.bordered)
                 Button(session.busy ? "Teleporting…" : "Teleport", action: session.teleport)
+                    .foregroundColor(.white)
                     .buttonStyle(.borderedProminent).disabled(!session.readyToTeleport)
             }
-            Text(session.message).font(.system(size: 11)).foregroundColor(.secondary)
+            Text(session.message).font(.system(size: 11)).foregroundColor(Color(white: 0.35))
         }
     }
 
@@ -215,7 +336,7 @@ private struct OverlayOptionsPanel: View {
                     .font(.system(size: 12))
                     .frame(maxWidth: .infinity).padding(.vertical, 8)
                     .background(abs(preferences.options.speedKmh - speeds[index]) < 0.01 ? blue : Color(white: 0.94))
-                    .foregroundColor(abs(preferences.options.speedKmh - speeds[index]) < 0.01 ? .white : .primary)
+                    .foregroundColor(abs(preferences.options.speedKmh - speeds[index]) < 0.01 ? .white : ink)
                     .cornerRadius(7)
                 }
             }
@@ -230,7 +351,7 @@ private struct OverlayOptionsPanel: View {
             HStack {
                 Text("Joystick size")
                 Spacer()
-                Text("\(Int(preferences.options.joystickSize)) px").monospacedDigit()
+                Text("\(Int(preferences.options.joystickSize)) pt").monospacedDigit()
             }
             Slider(value: $preferences.options.joystickSize, in: 90...220, step: 5)
             HStack {
@@ -250,7 +371,7 @@ private struct OverlayOptionsPanel: View {
                 session.pause()
                 preferences.options = FloatingOptions()
                 session.refresh()
-            }.buttonStyle(.bordered)
+            }.foregroundColor(blue).buttonStyle(.bordered)
         }
     }
 
@@ -270,12 +391,12 @@ public final class OverlayFactory: NSObject {
     }
     @objc public static func makeOptionsController() -> UIViewController {
         let controller = UIHostingController(rootView: OverlayOptionsPanel(session: session, preferences: preferences))
+        controller.overrideUserInterfaceStyle = .light
         controller.view.backgroundColor = .white
         return controller
     }
     @objc public static func showSection(_ section: String) {
         preferences.section = section
-        preferences.sectionRequest = UUID()
     }
     @objc public static func joystickSize() -> Double { preferences.options.joystickSize }
     @objc public static func overlayOpacity() -> Double { preferences.options.opacity }

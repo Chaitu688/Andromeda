@@ -29,7 +29,7 @@ xcrun --sdk iphoneos swiftc -swift-version 5 -O -emit-library -parse-as-library 
   Geranium/LocSim/JoystickMovement.swift Geranium/LocSim/JoystickMovementController.swift \
   Geranium/LocSim/JoystickView.swift Overlay/Host/OverlayPanel.swift \
   build/overlay-objects/Bootstrap.o \
-  -framework UIKit -framework SwiftUI -framework CoreLocation -framework Foundation \
+  -framework UIKit -framework SwiftUI -framework MapKit -framework CoreLocation -framework Foundation \
   -Xlinker -rpath -Xlinker /usr/lib/swift \
   -Xlinker -install_name -Xlinker @rpath/AndromedaOverlay.dylib \
   -o "$lib/AndromedaOverlay.dylib"
