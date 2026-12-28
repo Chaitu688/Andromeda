@@ -62,7 +62,7 @@ enum StealthInstaller {
     private static let plistName = "AndromedaStealth.plist"
     private static let destinationPath = "/var/jb/Library/MobileSubstrate/DynamicLibraries"
     private static let markerKey = "AndromedaStealthInstalledVersion"
-    private static let version = "1"
+    private static let version = "2"
 
     static func ensureInstalled() {
         guard FileManager.default.fileExists(atPath: "/var/jb"),
@@ -87,10 +87,34 @@ enum StealthInstaller {
         install(sourcePlist, at: targetPlist)
         _ = RootHelper.setPermission(url: targetDylib)
         _ = RootHelper.setDaemonPermission(url: targetPlist)
-        defaults.set(version, forKey: markerKey)
 
         // locationd must be restarted for ElleKit to load the filter dylib.
-        _ = RootHelper.runAsRoot("/usr/bin/killall", ["locationd"])
+        // Rootless jailbreaks keep Procursus tools under /var/jb.
+        if restartLocationd() {
+            defaults.set(version, forKey: markerKey)
+        }
+    }
+
+    private static func restartLocationd() -> Bool {
+        let killPaths = [
+            "/var/jb/usr/bin/killall",
+            "/var/jb/bin/killall",
+            "/usr/bin/killall",
+            "/bin/killall",
+        ]
+        for path in killPaths where FileManager.default.isExecutableFile(atPath: path) {
+            if RootHelper.runAsRoot(path, ["-9", "locationd"]) == 0 {
+                return true
+            }
+        }
+
+        let launchctlPaths = ["/var/jb/bin/launchctl", "/bin/launchctl"]
+        for path in launchctlPaths where FileManager.default.isExecutableFile(atPath: path) {
+            if RootHelper.runAsRoot(path, ["kickstart", "-k", "system/com.apple.locationd"]) == 0 {
+                return true
+            }
+        }
+        return false
     }
 
     private static func install(_ source: URL, at target: URL) {
