@@ -64,8 +64,15 @@ private final class OverlaySession: ObservableObject {
     func stop() {
         let token = generation
         pause()
-        guard let token = token else { return }
-        queue.async { _ = OverlayClient.request(.init(operation: .stop, generation: token)) }
+        queue.async {
+            if let token = token {
+                _ = OverlayClient.request(.init(operation: .stop, generation: token))
+            } else if let current = OverlayClient.request(.init(operation: .status)),
+                      current.overlayEnabled, let token = current.generation {
+                // Closing while the first status request is still arriving must also stop.
+                _ = OverlayClient.request(.init(operation: .stop, generation: token))
+            }
+        }
     }
 }
 

@@ -103,6 +103,12 @@ static BOOL DeviceLocked(void) {
 - (void)constrainPanel {
     UIEdgeInsets insets = self.view.safeAreaInsets;
     CGRect area = UIEdgeInsetsInsetRect(self.view.bounds, insets);
+    if (area.size.width > 12 && area.size.height > 12) {
+        CGFloat fit = MIN((area.size.width - 12) / self.panel.bounds.size.width,
+                          (area.size.height - 12) / self.panel.bounds.size.height);
+        self.panelScale = MIN(self.panelScale, fit);
+        self.panel.transform = CGAffineTransformMakeScale(self.panelScale, self.panelScale);
+    }
     CGFloat halfW = CGRectGetWidth(self.panel.bounds) * self.panelScale / 2;
     CGFloat halfH = CGRectGetHeight(self.panel.bounds) * self.panelScale / 2;
     CGFloat minX = CGRectGetMinX(area) + halfW + 6;
