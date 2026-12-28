@@ -27,6 +27,7 @@ jobs:
           swiftc --version
           bash scripts/test-movement.sh
           bash scripts/test-overlay-protocol.sh
+          bash scripts/test-floating-options.sh
   build:
     if: github.event_name == 'workflow_dispatch'
     needs: movement-tests

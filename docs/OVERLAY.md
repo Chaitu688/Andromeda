@@ -1,5 +1,8 @@
 # Cross-app overlay development package
 
+The 0.1.0 package below was confirmed working by the user. For the 0.2.0 separate
+joystick and blue-menu update, see [BLUE-MENU.md](BLUE-MENU.md).
+
 Target device: the user's iPhone 11 Pro Max, iOS 17.1.2, Dopamine 3.0.13.
 The prior app-only build was installed and its existing joystick and Stop controls
 were confirmed to work. This version adds an experimental cross-app companion.

@@ -15,8 +15,8 @@ Pricing: https://codemagic.io/pricing/
    `andromeda-trollstore` (display name: **Andromeda development TIPA**).
 5. After success, download the artifacts. Codemagic may put the `.tipa`, `.deb` and other
    unrecognized file types together in an artifacts ZIP; extract it to obtain
-   `Andromeda-development.tipa` and `Andromeda-overlay_0.1.0_iphoneos-arm64.deb`.
-   Follow [OVERLAY.md](OVERLAY.md) to install both and test the cross-app host.
+   `Andromeda-development.tipa` and `Andromeda-overlay_0.2.0_iphoneos-arm64.deb`.
+   Follow [BLUE-MENU.md](BLUE-MENU.md) to upgrade the companion and test the redesigned controls.
 
 The workflow is manual, with a 35-minute build timeout. It reuses the existing
 build and movement-test scripts with Xcode 16.4. It builds without Apple signing

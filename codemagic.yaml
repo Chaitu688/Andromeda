@@ -20,6 +20,7 @@ workflows:
           set -euo pipefail
           bash scripts/test-movement.sh
           bash scripts/test-overlay-protocol.sh
+          bash scripts/test-floating-options.sh
       - name: Install package signer
         script: |
           set -euo pipefail
@@ -30,7 +31,10 @@ workflows:
             brew install dpkg
           fi
       - name: Build companion overlay package
-        script: bash scripts/build-overlay.sh
+        script: |
+          set -euo pipefail
+          mkdir -p build
+          bash scripts/build-overlay.sh 2>&1 | tee build/overlay-build.log
       - name: Build and package development app
         script: bash scripts/build-ios.sh
     artifacts:
@@ -42,4 +46,5 @@ workflows:
       - build/artifacts/overlay-build-info.txt
       - build/artifacts/OVERLAY-SHA256SUMS
       - build/xcodebuild.log
+      - build/overlay-build.log
       - build/Andromeda.xcresult

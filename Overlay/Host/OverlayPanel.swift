@@ -1,51 +1,77 @@
 import SwiftUI
 import CoreLocation
 
-private let pauseInput = Notification.Name("AndromedaOverlayPauseInput")
-private let resumeInput = Notification.Name("AndromedaOverlayResumeInput")
-private let stopInput = Notification.Name("AndromedaOverlayStopInput")
+private let preferencesChanged = Notification.Name("AndromedaOverlayPreferencesChanged")
+
+private final class OverlayPreferences: ObservableObject {
+    static let shared = OverlayPreferences()
+    @Published var options = FloatingOptions.load(from: .standard) {
+        didSet {
+            options.save(to: .standard)
+            NotificationCenter.default.post(name: preferencesChanged, object: nil)
+        }
+    }
+    @Published var paused = false {
+        didSet { NotificationCenter.default.post(name: preferencesChanged, object: nil) }
+    }
+    @Published var section = "teleport"
+    @Published var sectionRequest = UUID()
+}
 
 private final class OverlaySession: ObservableObject {
     @Published var coordinate = CLLocationCoordinate2D(latitude: 0, longitude: 0)
     @Published var active = false
     @Published var message = "Connecting…"
     @Published var reset = UUID()
+    @Published var target: FloatingCoordinate?
+    @Published var busy = false
     private var generation: String?
     private var altitude = 0.0
+    private var revision = 0
     private let queue = DispatchQueue(label: "com.chaitu.andromeda.overlay.client")
+    private var preferences: OverlayPreferences { .shared }
 
     func refresh() {
+        revision += 1
+        let request = revision
         active = false
         reset = UUID()
         queue.async {
             let reply = OverlayClient.request(.init(operation: .status))
             DispatchQueue.main.async {
+                guard request == self.revision else { return }
                 guard let reply = reply, reply.ok, reply.overlayEnabled,
                       let token = reply.generation, let lat = reply.latitude,
                       let lon = reply.longitude else {
                     self.message = "Enable Float in Andromeda"
                     return
                 }
+                if self.generation != token {
+                    self.preferences.paused = false
+                    self.target = nil
+                }
                 self.generation = token
                 self.coordinate = .init(latitude: lat, longitude: lon)
                 self.altitude = reply.altitude ?? 0
-                self.message = "Release to pause · × to stop"
-                self.active = true
+                self.message = "Release joystick to pause"
+                self.active = !self.preferences.paused && self.preferences.options.joystickVisible
             }
         }
     }
 
     func move(_ value: CLLocationCoordinate2D) {
-        guard active, let token = generation else { return }
+        guard active, !busy, !preferences.paused, preferences.options.joystickVisible,
+              let token = generation else { return }
         coordinate = value
         let height = altitude
+        let request = revision
         queue.async {
             let reply = OverlayClient.request(.init(operation: .move, generation: token,
                                                     latitude: value.latitude,
                                                     longitude: value.longitude, altitude: height))
             if reply?.ok != true {
                 DispatchQueue.main.async {
-                    guard self.generation == token else { return }
+                    guard self.generation == token, self.revision == request else { return }
                     self.active = false
                     self.reset = UUID()
                     self.message = "Disconnected · reopen Float"
@@ -55,10 +81,52 @@ private final class OverlaySession: ObservableObject {
     }
 
     func pause() {
+        revision += 1
         active = false
         reset = UUID()
         guard let token = generation else { return }
         queue.async { _ = OverlayClient.request(.init(operation: .pause, generation: token)) }
+    }
+
+    func resetInput() { reset = UUID() }
+
+    func pasteCoordinates() {
+        pause()
+        let copied = UIPasteboard.general.string ?? ""
+        target = CoordinateInput.parse(copied)
+        message = target == nil ? "Copy a decimal latitude, longitude pair, then tap Paste." : "Coordinates ready"
+        refreshAfterConfiguration()
+    }
+
+    private func refreshAfterConfiguration() {
+        active = generation != nil && !preferences.paused && preferences.options.joystickVisible && !busy
+    }
+
+    var readyToTeleport: Bool { target != nil && generation != nil && !busy }
+
+    func teleport() {
+        guard let point = target, let token = generation, !busy else { return }
+        pause()
+        busy = true
+        let request = revision
+        let height = altitude
+        queue.async {
+            let reply = OverlayClient.request(.init(operation: .move, generation: token,
+                                                    latitude: point.latitude, longitude: point.longitude,
+                                                    altitude: height))
+            DispatchQueue.main.async {
+                self.busy = false
+                guard request == self.revision else { return }
+                guard reply?.ok == true else {
+                    self.message = reply?.message ?? "Could not reach location service"
+                    return
+                }
+                self.coordinate = .init(latitude: point.latitude, longitude: point.longitude)
+                self.reset = UUID()
+                self.message = "Teleported"
+                self.refreshAfterConfiguration()
+            }
+        }
     }
 
     func stop() {
@@ -69,48 +137,161 @@ private final class OverlaySession: ObservableObject {
                 _ = OverlayClient.request(.init(operation: .stop, generation: token))
             } else if let current = OverlayClient.request(.init(operation: .status)),
                       current.overlayEnabled, let token = current.generation {
-                // Closing while the first status request is still arriving must also stop.
                 _ = OverlayClient.request(.init(operation: .stop, generation: token))
             }
         }
     }
 }
 
-private struct OverlayPanel: View {
-    @StateObject private var session = OverlaySession()
+private struct OverlayStick: View {
+    @ObservedObject var session: OverlaySession
+    @ObservedObject var preferences: OverlayPreferences
+    var body: some View {
+        let size = preferences.options.joystickSize
+        JoystickView(isActive: $session.active, onMove: session.move,
+                     currentCoordinate: $session.coordinate, pausesWhenSceneInactive: false,
+                     compact: true, externalSpeed: preferences.options.speedKmh / 3.6)
+            .id(session.reset)
+            .frame(width: 140, height: 140)
+            .scaleEffect(CGFloat(size / 140))
+            .frame(width: CGFloat(size), height: CGFloat(size))
+            .onAppear { session.refresh() }
+            .onDisappear { session.pause() }
+            .onChange(of: preferences.options.joystickSize) { _ in session.resetInput() }
+    }
+}
+
+private struct OverlayOptionsPanel: View {
+    @ObservedObject var session: OverlaySession
+    @ObservedObject var preferences: OverlayPreferences
+    private let blue = Color(red: 0.30, green: 0.55, blue: 0.96)
+    private let speeds = [5.0, 12, 25, 60]
+    private let labels = ["Walk", "Run", "Bike", "Car"]
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text(session.message)
-                .font(.system(size: 10)).foregroundColor(.white.opacity(0.85))
-                .frame(height: 20)
-            JoystickView(isActive: $session.active, onMove: session.move,
-                         currentCoordinate: $session.coordinate, pausesWhenSceneInactive: false)
-                .id(session.reset)
-                .frame(width: 250, height: 235)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    teleportSection.id("teleport")
+                    Divider()
+                    speedSection.id("speed")
+                    Divider()
+                    appearanceSection.id("appearance")
+                }
+                .font(.system(size: 13)).padding(14)
+            }
+            .onAppear { proxy.scrollTo(preferences.section, anchor: .top) }
+            .onChange(of: preferences.sectionRequest) { _ in
+                DispatchQueue.main.async { proxy.scrollTo(preferences.section, anchor: .top) }
+            }
         }
-        .onAppear { session.refresh() }
-        .onDisappear { session.pause() }
-        .onReceive(NotificationCenter.default.publisher(for: pauseInput)) { _ in session.pause() }
-        .onReceive(NotificationCenter.default.publisher(for: resumeInput)) { _ in session.refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: stopInput)) { _ in session.stop() }
+        .tint(blue).background(Color.white).preferredColorScheme(.light)
+    }
+    private var teleportSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            heading("Teleport")
+            Text(session.target?.formatted ?? "latitude, longitude")
+                .font(.system(size: 13, design: .monospaced)).lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                .background(Color(white: 0.95)).cornerRadius(8)
+            HStack {
+                Button("Paste", action: session.pasteCoordinates).buttonStyle(.bordered)
+                Button(session.busy ? "Teleporting…" : "Teleport", action: session.teleport)
+                    .buttonStyle(.borderedProminent).disabled(!session.readyToTeleport)
+            }
+            Text(session.message).font(.system(size: 11)).foregroundColor(.secondary)
+        }
+    }
+
+    private var speedSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            heading("Speed")
+            HStack(spacing: 5) {
+                ForEach(0..<4, id: \.self) { index in
+                    Button(labels[index]) {
+                        preferences.options.speedKmh = speeds[index]
+                        session.resetInput()
+                    }
+                    .font(.system(size: 12))
+                    .frame(maxWidth: .infinity).padding(.vertical, 8)
+                    .background(abs(preferences.options.speedKmh - speeds[index]) < 0.01 ? blue : Color(white: 0.94))
+                    .foregroundColor(abs(preferences.options.speedKmh - speeds[index]) < 0.01 ? .white : .primary)
+                    .cornerRadius(7)
+                }
+            }
+            Text(String(format: "%.1f km/h", preferences.options.speedKmh)).font(.system(size: 13, weight: .medium))
+            Slider(value: $preferences.options.speedKmh, in: 1...120, step: 0.5)
+        }
+    }
+
+    private var appearanceSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            heading("Appearance")
+            HStack {
+                Text("Joystick size")
+                Spacer()
+                Text("\(Int(preferences.options.joystickSize)) px").monospacedDigit()
+            }
+            Slider(value: $preferences.options.joystickSize, in: 90...220, step: 5)
+            HStack {
+                Text("Button opacity")
+                Spacer()
+                Text("\(Int((preferences.options.opacity * 100).rounded()))%").monospacedDigit()
+            }
+            Slider(value: $preferences.options.opacity, in: 0.2...1, step: 0.05)
+            Toggle("Show joystick", isOn: Binding(
+                get: { preferences.options.joystickVisible },
+                set: { value in
+                    session.pause()
+                    preferences.options.joystickVisible = value
+                    session.refresh()
+                }))
+            Button("Reset controls") {
+                session.pause()
+                preferences.options = FloatingOptions()
+                session.refresh()
+            }.buttonStyle(.bordered)
+        }
+    }
+
+    private func heading(_ text: String) -> some View {
+        Text(text).font(.system(size: 15, weight: .semibold))
     }
 }
 
 @objc(AJOverlayFactory)
 public final class OverlayFactory: NSObject {
-    @objc public static func makeController() -> UIViewController {
-        let controller = UIHostingController(rootView: OverlayPanel())
+    private static let session = OverlaySession()
+    private static var preferences: OverlayPreferences { .shared }
+    @objc public static func makeJoystickController() -> UIViewController {
+        let controller = UIHostingController(rootView: OverlayStick(session: session, preferences: preferences))
         controller.view.backgroundColor = .clear
         return controller
     }
-    @objc public static func pause() {
-        NotificationCenter.default.post(name: pauseInput, object: nil)
+    @objc public static func makeOptionsController() -> UIViewController {
+        let controller = UIHostingController(rootView: OverlayOptionsPanel(session: session, preferences: preferences))
+        controller.view.backgroundColor = .white
+        return controller
     }
-    @objc public static func resume() {
-        NotificationCenter.default.post(name: resumeInput, object: nil)
+    @objc public static func showSection(_ section: String) {
+        preferences.section = section
+        preferences.sectionRequest = UUID()
     }
-    @objc public static func stop() {
-        NotificationCenter.default.post(name: stopInput, object: nil)
+    @objc public static func joystickSize() -> Double { preferences.options.joystickSize }
+    @objc public static func overlayOpacity() -> Double { preferences.options.opacity }
+    @objc public static func joystickVisible() -> Bool { preferences.options.joystickVisible }
+    @objc public static func isPaused() -> Bool { preferences.paused }
+    @objc public static func toggleJoystick() {
+        session.pause()
+        preferences.options.joystickVisible.toggle()
+        session.refresh()
     }
+    @objc public static func togglePause() {
+        session.pause()
+        preferences.paused.toggle()
+        session.refresh()
+    }
+    @objc public static func pause() { session.pause() }
+    @objc public static func resume() { session.refresh() }
+    @objc public static func stop() { session.stop() }
 }
