@@ -16,7 +16,8 @@ struct JoystickView: View {
     @State private var dragOffset: CGSize = .zero
     @State private var isDragging = false
     @State private var selectedSpeed: SpeedMode = .walk
-    @State private var moveTimer: Timer? = nil
+    @StateObject private var movement = JoystickMovementController()
+    @Environment(\.scenePhase) private var scenePhase
     
     enum SpeedMode: String, CaseIterable {
         case walk = "🚶"
@@ -55,7 +56,10 @@ struct JoystickView: View {
                 // Speed Selector
                 VStack(spacing: 6) {
                     ForEach(SpeedMode.allCases, id: \.self) { mode in
-                        Button(action: { selectedSpeed = mode }) {
+                        Button(action: {
+                            selectedSpeed = mode
+                            movement.speed = mode.speed
+                        }) {
                             Text(mode.rawValue)
                                 .font(.system(size: 20))
                                 .frame(width: 40, height: 40)
@@ -135,17 +139,22 @@ struct JoystickView: View {
                                         height: sin(angle) * clampedDistance
                                     )
                                     
-                                    if !isDragging {
-                                        isDragging = true
-                                        startMoving()
-                                    }
+                                    guard isActive else { return }
+                                    isDragging = true
+                                    movement.speed = selectedSpeed.speed
+                                    movement.updateInput(
+                                        x: Double(dragOffset.width / maxDrag),
+                                        y: Double(dragOffset.height / maxDrag),
+                                        startingAt: currentCoordinate,
+                                        onMove: onMove
+                                    )
                                 }
                                 .onEnded { _ in
                                     withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
                                         dragOffset = .zero
                                     }
                                     isDragging = false
-                                    stopMoving()
+                                    movement.pause()
                                 }
                         )
                 }
@@ -154,7 +163,19 @@ struct JoystickView: View {
             }
         }
         .onDisappear {
-            stopMoving()
+            pauseInput()
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase != .active { pauseInput() }
+        }
+        .onChange(of: isActive) { active in
+            if !active { pauseInput() }
+        }
+        .onChange(of: currentCoordinate.latitude) { _ in
+            movement.synchronize(with: currentCoordinate)
+        }
+        .onChange(of: currentCoordinate.longitude) { _ in
+            movement.synchronize(with: currentCoordinate)
         }
     }
     
@@ -164,35 +185,9 @@ struct JoystickView: View {
         return (angle * 180 / .pi) + 90
     }
     
-    private func startMoving() {
-        moveTimer?.invalidate()
-        moveTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in
-            guard isDragging, dragOffset != .zero else { return }
-            
-            let distance = sqrt(pow(dragOffset.width, 2) + pow(dragOffset.height, 2))
-            let normalizedDistance = min(distance / maxDrag, 1.0)
-            let angle = atan2(dragOffset.height, dragOffset.width)
-            
-            let metersPerTick = selectedSpeed.speed * 0.3 * normalizedDistance
-            
-            // Screen coordinates: right=+x, down=+y
-            // Map: right=+longitude, down=-latitude
-            let latDelta = -(metersPerTick * Double(sin(angle))) / 111320.0
-            let longDelta = (metersPerTick * Double(cos(angle))) / (111320.0 * cos(currentCoordinate.latitude * .pi / 180))
-            
-            let newCoordinate = CLLocationCoordinate2D(
-                latitude: currentCoordinate.latitude + latDelta,
-                longitude: currentCoordinate.longitude + longDelta
-            )
-            
-            DispatchQueue.main.async {
-                onMove(newCoordinate)
-            }
-        }
-    }
-    
-    private func stopMoving() {
-        moveTimer?.invalidate()
-        moveTimer = nil
+    private func pauseInput() {
+        movement.pause()
+        isDragging = false
+        dragOffset = .zero
     }
 }

@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		CC110001000000010000AA01 /* JoystickMovement.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC110001000000010000BB01 /* JoystickMovement.swift */; };
+		CC110002000000020000AA02 /* JoystickMovementController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC110002000000020000BB02 /* JoystickMovementController.swift */; };
 		AA222222222222220000BEEF /* GeraniumRootHelper in Resources */ = {isa = PBXBuildFile; fileRef = AA111111111111110000CAFE /* GeraniumRootHelper */; };
 		790301C12B377EA70044E30A /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 790301C02B377EA70044E30A /* Localizable.xcstrings */; };
 		790301C52B3794480044E30A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 790301C42B3794480044E30A /* SettingsView.swift */; };
@@ -119,6 +121,8 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXFileReference section */
+		CC110001000000010000BB01 /* JoystickMovement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JoystickMovement.swift; sourceTree = "<group>"; };
+		CC110002000000020000BB02 /* JoystickMovementController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JoystickMovementController.swift; sourceTree = "<group>"; };
 		790301BA2B37747A0044E30A /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		790301BC2B3774F90044E30A /* CoreServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreServices.framework; path = System/Library/Frameworks/CoreServices.framework; sourceTree = SDKROOT; };
 		790301C02B377EA70044E30A /* Localizable.xcstrings */ = {isa = PBXFileReference; indentWidth = 2; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; tabWidth = 2; };
@@ -262,6 +266,8 @@
 		799488A42B347E1100AFFDCF /* LocSim */ = {
 			isa = PBXGroup;
 			children = (
+				CC110001000000010000BB01 /* JoystickMovement.swift */,
+				CC110002000000020000BB02 /* JoystickMovementController.swift */,
 				F82C58032E37786D00F76DFA /* CoordTransform.swift */,
 				7989FD0B2B348A8600FBAB8D /* BookMark */,
 				7989FD052B3486B100FBAB8D /* CustomMapView.swift */,
@@ -567,7 +573,6 @@
 				79D7891F2B41BEA600FEBD32 /* Flore.png in Resources */,
 				79D7891D2B41BDE700FEBD32 /* Bouquet.png in Resources */,
 				7956C4542B4DF122004D3A1A /* Beta.png in Resources */,
-				AA111111111111110000BEEF /* GeraniumRootHelper in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -633,6 +638,8 @@
 				F82C58082E37790100F76DFA /* RouteSimView.swift in Sources */,
 				BB110001000000010000AA01 /* FavoritesView.swift in Sources */,
 				BB110002000000020000AA02 /* JoystickView.swift in Sources */,
+				CC110001000000010000AA01 /* JoystickMovement.swift in Sources */,
+				CC110002000000020000AA02 /* JoystickMovementController.swift in Sources */,
 				BB110003000000030000AA03 /* StorageAnalyzerView.swift in Sources */,
 				BB110004000000040000AA04 /* GPXParser.swift in Sources */,
 				BB110005000000050000AA05 /* AppProfilesView.swift in Sources */,

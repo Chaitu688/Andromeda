@@ -216,6 +216,9 @@ struct LocSimView: View {
         .sheet(isPresented: $showRouteSheet) {
             RouteSimSheet(routeSimulator: routeSimulator, mapRegion: $mapRegion, isPresented: $showRouteSheet)
         }
+        .onChange(of: routeSimulator.isSimulating) { running in
+            if running { joystickActive = false }
+        }
         .sheet(isPresented: $showFavorites) {
             FavoritesView(isPresented: $showFavorites, currentLat: lat, currentLong: long) { favLat, favLong, name in
                 let coord = CLLocationCoordinate2D(latitude: favLat, longitude: favLong)
@@ -347,6 +350,13 @@ struct LocSimView: View {
         case .appProfiles:
             showAppProfiles.toggle()
         case .joystick:
+            if !joystickActive, routeSimulator.isSimulating {
+                if let position = routeSimulator.currentPosition {
+                    lat = position.latitude
+                    long = position.longitude
+                }
+                routeSimulator.stopSimulation()
+            }
             withAnimation(.spring(response: 0.3)) {
                 joystickActive.toggle()
                 if joystickActive {
@@ -374,6 +384,7 @@ struct LocSimView: View {
     }
     
     private func stopSimulation() {
+        if routeSimulator.isSimulating { routeSimulator.stopSimulation() }
         LocSimManager.stopLocSim()
         joystickActive = false
         cancelTimer()
