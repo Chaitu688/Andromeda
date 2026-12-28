@@ -2,6 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build/tests
-xcrun swiftc Geranium/LocSim/JoystickMovement.swift Tests/Movement/main.swift \
+if [ "$(uname -s)" = Darwin ]; then
+  compiler=(xcrun swiftc)
+else
+  compiler=(swiftc)
+fi
+"${compiler[@]}" -swift-version 5 Geranium/LocSim/JoystickMovement.swift Tests/Movement/main.swift \
   -o build/tests/movement-tests
 build/tests/movement-tests
