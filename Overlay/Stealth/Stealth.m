@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #import <CoreLocation/CoreLocation.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 // Loads into locationd only. Andromeda's CLSimulationManager makes locationd
@@ -115,12 +116,14 @@ static CLLocation *AJCleanLocation(CLLocation *real) {
 }
 
 static BOOL AJIsSimulated(CLLocation *location) {
-    if ([location respondsToSelector:@selector(isSimulatedBySoftware)] &&
-        location.isSimulatedBySoftware) {
+    SEL simulatedSelector = NSSelectorFromString(@"isSimulatedBySoftware");
+    if ([location respondsToSelector:simulatedSelector] &&
+        ((BOOL (*)(id, SEL))objc_msgSend)(location, simulatedSelector)) {
         return YES;
     }
-    if ([location respondsToSelector:@selector(isFromSimulator)] &&
-        location.isFromSimulator) {
+    SEL simulatorSelector = NSSelectorFromString(@"isFromSimulator");
+    if ([location respondsToSelector:simulatorSelector] &&
+        ((BOOL (*)(id, SEL))objc_msgSend)(location, simulatorSelector)) {
         return YES;
     }
     if ([location respondsToSelector:@selector(sourceInformation)]) {
