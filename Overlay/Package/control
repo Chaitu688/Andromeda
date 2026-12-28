@@ -1,0 +1,9 @@
+Package: com.chaitu.andromeda.overlay
+Name: Andromeda Overlay
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: Floating controller companion for the Andromeda development fork.
+Maintainer: Andromeda development fork
+Section: Tweaks
+Depends: firmware (>= 17.0), ellekit
+Author: Andromeda development fork

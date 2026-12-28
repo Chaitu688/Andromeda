@@ -12,6 +12,7 @@ struct JoystickView: View {
     @Binding var isActive: Bool
     var onMove: (CLLocationCoordinate2D) -> Void
     @Binding var currentCoordinate: CLLocationCoordinate2D
+    var pausesWhenSceneInactive = true
     
     @State private var dragOffset: CGSize = .zero
     @State private var isDragging = false
@@ -166,7 +167,7 @@ struct JoystickView: View {
             pauseInput()
         }
         .onChange(of: scenePhase) { phase in
-            if phase != .active { pauseInput() }
+            if pausesWhenSceneInactive && phase != .active { pauseInput() }
         }
         .onChange(of: isActive) { active in
             if !active { pauseInput() }

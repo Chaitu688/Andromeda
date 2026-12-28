@@ -13,9 +13,10 @@ Pricing: https://codemagic.io/pricing/
    Flutter project and no App Store publishing setup for this workflow.
 4. Start a new build from branch `ci/codemagic`, selecting workflow
    `andromeda-trollstore` (display name: **Andromeda development TIPA**).
-5. After success, download the artifacts. Codemagic may put the `.tipa` and other
+5. After success, download the artifacts. Codemagic may put the `.tipa`, `.deb` and other
    unrecognized file types together in an artifacts ZIP; extract it to obtain
-   `Andromeda-development.tipa`.
+   `Andromeda-development.tipa` and `Andromeda-overlay_0.1.0_iphoneos-arm64.deb`.
+   Follow [OVERLAY.md](OVERLAY.md) to install both and test the cross-app host.
 
 The workflow is manual, with a 35-minute build timeout. It reuses the existing
 build and movement-test scripts with Xcode 16.4. It builds without Apple signing
@@ -26,7 +27,8 @@ dependent on the user's existing TrollStore Lite/jailbreak setup and device test
 
 Export bookmarks/settings before installing the development package because it
 uses the upstream app's bundle identifier. This milestone preserves the existing
-joystick UI and extracts movement logic; it does not yet include the cross-app host.
+joystick UI and hosts it in the companion package. Device behavior remains unverified.
 
-Configuration syntax has been checked locally, but a Codemagic build has not run.
+The prior app-only Codemagic build succeeded. The new overlay package still needs a build
+and device validation.
 Free minutes are limited and runner availability is controlled by Codemagic.

@@ -56,7 +56,9 @@ git -C RootHelper archive --format=tar.gz --prefix=RootHelper/ HEAD \
   echo "Revision: $(git rev-parse HEAD)"
   echo "RootHelper revision: $(git -C RootHelper rev-parse HEAD)"
   xcodebuild -version
-  echo 'Milestone: shared movement controller; cross-app overlay not included yet.'
+  echo 'Milestone: Andromeda app with Float control and companion-service integration.'
+  echo 'Cross-app display requires the separately built rootless Andromeda Overlay DEB.'
+  echo 'Device verification is required before treating the overlay as functional.'
   echo 'RootHelper binary: unchanged from upstream; not rebuilt by this workflow.'
   echo 'Installation replaces the app with the same bundle identifier; export bookmarks first.'
 } > build/artifacts/build-info.txt

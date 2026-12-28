@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		CC110003000000030000AA03 /* OverlayProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC110003000000030000BB03 /* OverlayProtocol.swift */; };
+		CC110004000000040000AA04 /* OverlayClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC110004000000040000BB04 /* OverlayClient.swift */; };
 		CC110001000000010000AA01 /* JoystickMovement.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC110001000000010000BB01 /* JoystickMovement.swift */; };
 		CC110002000000020000AA02 /* JoystickMovementController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC110002000000020000BB02 /* JoystickMovementController.swift */; };
 		AA222222222222220000BEEF /* GeraniumRootHelper in Resources */ = {isa = PBXBuildFile; fileRef = AA111111111111110000CAFE /* GeraniumRootHelper */; };
@@ -121,6 +123,8 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXFileReference section */
+		CC110003000000030000BB03 /* OverlayProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overlay/Shared/OverlayProtocol.swift; sourceTree = SOURCE_ROOT; };
+		CC110004000000040000BB04 /* OverlayClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overlay/Shared/OverlayClient.swift; sourceTree = SOURCE_ROOT; };
 		CC110001000000010000BB01 /* JoystickMovement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JoystickMovement.swift; sourceTree = "<group>"; };
 		CC110002000000020000BB02 /* JoystickMovementController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JoystickMovementController.swift; sourceTree = "<group>"; };
 		790301BA2B37747A0044E30A /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
@@ -266,6 +270,8 @@
 		799488A42B347E1100AFFDCF /* LocSim */ = {
 			isa = PBXGroup;
 			children = (
+				CC110003000000030000BB03 /* OverlayProtocol.swift */,
+				CC110004000000040000BB04 /* OverlayClient.swift */,
 				CC110001000000010000BB01 /* JoystickMovement.swift */,
 				CC110002000000020000BB02 /* JoystickMovementController.swift */,
 				F82C58032E37786D00F76DFA /* CoordTransform.swift */,
@@ -640,6 +646,8 @@
 				BB110002000000020000AA02 /* JoystickView.swift in Sources */,
 				CC110001000000010000AA01 /* JoystickMovement.swift in Sources */,
 				CC110002000000020000AA02 /* JoystickMovementController.swift in Sources */,
+				CC110003000000030000AA03 /* OverlayProtocol.swift in Sources */,
+				CC110004000000040000AA04 /* OverlayClient.swift in Sources */,
 				BB110003000000030000AA03 /* StorageAnalyzerView.swift in Sources */,
 				BB110004000000040000AA04 /* GPXParser.swift in Sources */,
 				BB110005000000050000AA05 /* AppProfilesView.swift in Sources */,

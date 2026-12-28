@@ -12,6 +12,7 @@ enum QuickMenuAction: String, CaseIterable {
     case favorites = "Favorites"
     case appProfiles = "Apps"
     case joystick = "Joystick"
+    case floatingJoystick = "Float"
     case route = "Route"
     case altitude = "Altitude"
     case timer = "Timer"
@@ -23,6 +24,7 @@ enum QuickMenuAction: String, CaseIterable {
         case .favorites: return "star.fill"
         case .appProfiles: return "apps.iphone"
         case .joystick: return "gamecontroller.fill"
+        case .floatingJoystick: return "arrow.up.forward.app"
         case .route: return "car.fill"
         case .altitude: return "mountain.2.fill"
         case .timer: return "timer"
@@ -36,6 +38,7 @@ enum QuickMenuAction: String, CaseIterable {
         case .favorites: return .orange
         case .appProfiles: return .cyan
         case .joystick: return .green
+        case .floatingJoystick: return .mint
         case .route: return .blue
         case .altitude: return .purple
         case .timer: return .orange
@@ -48,6 +51,7 @@ struct FloatingQuickMenu: View {
     let onAction: (QuickMenuAction) -> Void
     var joystickActive: Bool
     var timerActive: Bool
+    var overlayActive: Bool = false
     
     private let actions = QuickMenuAction.allCases
     
@@ -55,7 +59,9 @@ struct FloatingQuickMenu: View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 8) {
                 ForEach(actions, id: \.self) { action in
-                    let isActive = (action == .joystick && joystickActive) || (action == .timer && timerActive)
+                    let isActive = (action == .joystick && joystickActive)
+                        || (action == .timer && timerActive)
+                        || (action == .floatingJoystick && overlayActive)
                     
                     Button(action: {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()

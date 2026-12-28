@@ -1,8 +1,9 @@
 # Windows editing and GitHub Actions builds
 
-This branch reuses the existing joystick. Its movement timer and geographic calculations
-have been extracted so a future overlay host can use them independently of the map view.
-There is no second joystick UI and no cross-app overlay in this first build.
+This branch reuses the existing joystick in a companion SpringBoard overlay and adds
+a Float action in Andromeda. See [OVERLAY.md](OVERLAY.md) for architecture, installation
+and the device checks required for this experimental package. The prior app-only build
+was confirmed working by the user.
 
 ## GitHub
 

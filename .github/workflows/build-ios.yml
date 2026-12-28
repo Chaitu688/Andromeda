@@ -3,7 +3,7 @@ name: Build Andromeda
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/floating-joystick]
+    branches: [main, 'feature/**', ci/codemagic]
   pull_request:
     branches: [main]
 
@@ -26,7 +26,9 @@ jobs:
         run: |
           swiftc --version
           bash scripts/test-movement.sh
+          bash scripts/test-overlay-protocol.sh
   build:
+    if: github.event_name == 'workflow_dispatch'
     needs: movement-tests
     runs-on: macos-26-intel
     timeout-minutes: 35

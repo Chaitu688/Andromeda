@@ -20,6 +20,12 @@ class LocSimManager {
     /// Starts a location simulation of specified argument "location"
     // TODO: save
     static func startLocSim(location: CLLocation) {
+        if OverlayClient.request(.init(operation: .set,
+                                       latitude: location.coordinate.latitude,
+                                       longitude: location.coordinate.longitude,
+                                       altitude: location.altitude))?.ok == true {
+            return
+        }
         simManager.stopLocationSimulation()
         simManager.clearSimulatedLocations()
         simManager.appendSimulatedLocation(location)
@@ -30,6 +36,9 @@ class LocSimManager {
     
     /// Stops location simulation
     static func stopLocSim(){
+        _ = OverlayClient.request(.init(operation: .stop))
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName(rawValue: OverlayNotifications.hide as CFString), nil, nil, true)
         simManager.stopLocationSimulation()
         simManager.clearSimulatedLocations()
         simManager.flush()

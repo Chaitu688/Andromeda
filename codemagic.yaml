@@ -16,19 +16,30 @@ workflows:
           xcodebuild -version
           xcrun swift --version
       - name: Test shared movement logic
-        script: bash scripts/test-movement.sh
+        script: |
+          set -euo pipefail
+          bash scripts/test-movement.sh
+          bash scripts/test-overlay-protocol.sh
       - name: Install package signer
         script: |
           set -euo pipefail
           if ! command -v ldid >/dev/null; then
             brew install ldid
           fi
+          if ! command -v dpkg-deb >/dev/null; then
+            brew install dpkg
+          fi
+      - name: Build companion overlay package
+        script: bash scripts/build-overlay.sh
       - name: Build and package development app
         script: bash scripts/build-ios.sh
     artifacts:
       - build/artifacts/*.tipa
+      - build/artifacts/*.deb
       - build/artifacts/*.tar.gz
       - build/artifacts/SHA256SUMS
       - build/artifacts/build-info.txt
+      - build/artifacts/overlay-build-info.txt
+      - build/artifacts/OVERLAY-SHA256SUMS
       - build/xcodebuild.log
       - build/Andromeda.xcresult

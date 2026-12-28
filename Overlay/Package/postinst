@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    launchctl bootout system/com.chaitu.andromeda.overlay >/dev/null 2>&1 || true
+    launchctl bootstrap system /var/jb/Library/LaunchDaemons/com.chaitu.andromeda.overlay.plist
+fi
+exit 0
