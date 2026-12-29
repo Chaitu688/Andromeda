@@ -29,6 +29,17 @@ struct ContentView: View {
                     Label("LocSim", systemImage: "mappin")
                 }
                 .tag(3)
+            NavigationView {
+                ScrollView {
+                    FeedPreview().padding()
+                }
+                .navigationTitle("Feed")
+            }
+            .navigationViewStyle(.stack)
+            .tabItem {
+                Label("Feed", systemImage: "list.bullet")
+            }
+            .tag(6)
             CleanerView()
                 .tabItem {
                     Label("Cleaner", systemImage: "trash.fill")

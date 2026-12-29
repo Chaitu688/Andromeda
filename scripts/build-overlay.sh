@@ -25,7 +25,7 @@ xcrun --sdk iphoneos clang -target arm64e-apple-ios15.0 -isysroot "$sdk" \
   -fobjc-arc -fmodules -c Overlay/Host/Bootstrap.m -o build/overlay-objects/Bootstrap.o
 xcrun --sdk iphoneos swiftc -swift-version 5 -O -emit-library -parse-as-library \
   -module-name AndromedaOverlay -target arm64e-apple-ios15.0 -sdk "$sdk" \
-  Overlay/Shared/OverlayProtocol.swift Overlay/Shared/OverlayClient.swift Overlay/Shared/FloatingOptions.swift \
+  Overlay/Shared/OverlayProtocol.swift Overlay/Shared/OverlayClient.swift Overlay/Shared/FloatingOptions.swift Overlay/Shared/FeedPreview.swift \
   Geranium/LocSim/JoystickMovement.swift Geranium/LocSim/JoystickMovementController.swift \
   Geranium/LocSim/JoystickView.swift Overlay/Host/OverlayPanel.swift \
   build/overlay-objects/Bootstrap.o \
@@ -53,7 +53,7 @@ chmod 644 "$stage/DEBIAN/control" "$lib/AndromedaOverlay.plist" \
 plutil -lint "$lib/AndromedaOverlay.plist" \
   "$lib/AndromedaStealth.plist" \
   "$stage/var/jb/Library/LaunchDaemons/com.chaitu.andromeda.overlay.plist"
-dpkg-deb --root-owner-group -Zgzip --build "$stage" build/artifacts/Andromeda-overlay_0.3.0_iphoneos-arm64.deb
+dpkg-deb --root-owner-group -Zgzip --build "$stage" build/artifacts/Andromeda-overlay_0.3.1_iphoneos-arm64.deb
 {
   echo "Revision: $(git rev-parse HEAD)"
   xcodebuild -version

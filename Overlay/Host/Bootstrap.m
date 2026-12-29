@@ -105,6 +105,8 @@ static BOOL DeviceLocked(void) {
 
 @interface AJOverlayController : UIViewController
 @property(nonatomic, strong) UIButton *bubble;
+@property(nonatomic, strong) UIButton *feedButton;
+@property(nonatomic) BOOL feedVisible;
 @property(nonatomic, strong) AJStickContainer *stick;
 @property(nonatomic, strong) UILabel *dragHandle;
 @property(nonatomic, strong) UIViewController *joystick;
@@ -134,6 +136,21 @@ static BOOL DeviceLocked(void) {
     [self.bubble addTarget:self action:@selector(toggleMenu) forControlEvents:UIControlEventTouchUpInside];
     [self.bubble addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(moveBubble:)]];
     [self.view addSubview:self.bubble];
+
+    self.feedButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.feedButton.backgroundColor = [UIColor colorWithRed:0.30 green:0.22 blue:0.58 alpha:1];
+    self.feedButton.tintColor = UIColor.whiteColor;
+    [self.feedButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    [self.feedButton setTitle:@"Feed" forState:UIControlStateNormal];
+    [self.feedButton setImage:[UIImage systemImageNamed:@"list.bullet"] forState:UIControlStateNormal];
+    self.feedButton.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    self.feedButton.layer.cornerRadius = 22;
+    self.feedButton.accessibilityLabel = @"Feed";
+    self.feedButton.accessibilityHint = @"Opens the sample feed. Touch and hold for filters.";
+    [self.feedButton addTarget:self action:@selector(toggleFeed) forControlEvents:UIControlEventTouchUpInside];
+    UILongPressGestureRecognizer *holdFeed = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(holdFeed:)];
+    [self.feedButton addGestureRecognizer:holdFeed];
+    [self.view addSubview:self.feedButton];
 
     self.stick = [AJStickContainer new];
     self.stick.center = CGPointMake(UIScreen.mainScreen.bounds.size.width - 100,
@@ -226,6 +243,9 @@ static BOOL DeviceLocked(void) {
     self.bubble.alpha = opacity;
     [self constrain:self.bubble inArea:area];
     [self constrain:self.stick inArea:area];
+    CGRect feedFrame = CGRectMake(CGRectGetMinX(area) + 12, CGRectGetMaxY(area) - 56, 84, 44);
+    if (CGRectIntersectsRect(feedFrame, self.bubble.frame)) feedFrame.origin.y -= 64;
+    self.feedButton.frame = feedFrame;
     [self.bubble setImage:[UIImage systemImageNamed:self.expanded ? @"xmark" : @"location.fill"] forState:UIControlStateNormal];
     self.bubble.accessibilityLabel = self.expanded ? @"Collapse floating controls" : @"Expand floating controls";
     NSInteger count = self.actions.count;
@@ -250,7 +270,7 @@ static BOOL DeviceLocked(void) {
         AJMenuButton *button = self.actions[i];
         button.frame = CGRectMake(x + (i / rows) * (buttonWidth + 8), y + (i % rows) * 52, buttonWidth, 44);
         button.labelOnLeft = leftLabels;
-        button.hidden = !self.expanded;
+        button.hidden = !self.expanded || self.feedVisible;
         button.alpha = opacity;
         [button setNeedsLayout];
     }
@@ -266,9 +286,13 @@ static BOOL DeviceLocked(void) {
     CGFloat cardY = self.bubble.center.y - 28;
     cardX = MIN(MAX(cardX, CGRectGetMinX(area) + 6), CGRectGetMaxX(area) - cardW - 6);
     cardY = MIN(MAX(cardY, CGRectGetMinY(area) + 6), CGRectGetMaxY(area) - cardH - 6);
+    if (self.feedVisible) {
+        cardX = CGRectGetMidX(area) - cardW / 2;
+        cardY = MAX(CGRectGetMinY(area) + 6, CGRectGetMinY(feedFrame) - cardH - 8);
+    }
     self.optionsCard.frame = CGRectMake(cardX, cardY, cardW, cardH);
     self.optionsCard.alpha = 1;
-    self.optionsCard.hidden = !self.optionsVisible || !self.expanded;
+    self.optionsCard.hidden = !self.feedVisible && (!self.optionsVisible || !self.expanded);
     self.cardTitle.frame = CGRectMake(14, 0, cardW - 54, 40);
     self.cardClose.frame = CGRectMake(cardW - 40, 0, 40, 40);
     self.options.view.frame = CGRectMake(0, 40, cardW, cardH - 40);
@@ -278,11 +302,30 @@ static BOOL DeviceLocked(void) {
 - (void)toggleMenu {
     [self pauseInput];
     self.expanded = !self.expanded;
+    self.feedVisible = NO;
     self.optionsVisible = NO;
     [self layoutControls];
     [self resumeInput];
 }
-- (void)closeOptions { self.optionsVisible = NO; [self layoutControls]; }
+- (void)closeOptions {
+    self.optionsVisible = NO;
+    self.feedVisible = NO;
+    [self layoutControls];
+}
+- (void)openFeedShowingFilters:(BOOL)showFilters {
+    self.optionsVisible = NO;
+    self.feedVisible = YES;
+    self.cardTitle.text = @"Feed";
+    [Factory() showSection:showFilters ? @"feed-filters" : @"feed"];
+    [self layoutControls];
+}
+- (void)toggleFeed {
+    if (self.feedVisible) [self closeOptions];
+    else [self openFeedShowingFilters:NO];
+}
+- (void)holdFeed:(UILongPressGestureRecognizer *)gesture {
+    if (gesture.state == UIGestureRecognizerStateBegan) [self openFeedShowingFilters:YES];
+}
 - (void)actionTapped:(AJMenuButton *)sender {
     [self pauseInput];
     if (sender.tag < 3) {
@@ -354,7 +397,7 @@ static void RefreshVisibility(void) {
         overlayWindow.rootViewController = overlayController;
         [overlayController loadViewIfNeeded];
         NSMutableArray *controls = [NSMutableArray arrayWithArray:overlayController.actions];
-        [controls addObjectsFromArray:@[overlayController.bubble, overlayController.stick, overlayController.optionsCard]];
+        [controls addObjectsFromArray:@[overlayController.bubble, overlayController.feedButton, overlayController.stick, overlayController.optionsCard]];
         overlayWindow.interactiveViews = controls;
     }
     overlayWindow.hidden = NO;
@@ -368,6 +411,7 @@ static void DarwinEvent(CFNotificationCenterRef center, void *observer, CFString
             requestedVisible = YES;
             overlayController.expanded = NO;
             overlayController.optionsVisible = NO;
+            overlayController.feedVisible = NO;
             [overlayController layoutControls];
         }
         if ([event isEqualToString:@"com.chaitu.andromeda.overlay.hide"]) requestedVisible = NO;

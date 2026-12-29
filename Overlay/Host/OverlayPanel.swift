@@ -291,6 +291,8 @@ private struct OverlayOptionsPanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 switch preferences.section {
+                case "feed": FeedPreview()
+                case "feed-filters": FeedPreview(showFilters: true)
                 case "map": OverlayMapPanel(session: session)
                 case "speed": speedSection
                 case "appearance": appearanceSection

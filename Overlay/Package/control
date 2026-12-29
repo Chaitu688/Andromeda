@@ -1,6 +1,6 @@
 Package: com.chaitu.andromeda.overlay
 Name: Andromeda Overlay
-Version: 0.3.0
+Version: 0.3.1
 Architecture: iphoneos-arm64
 Description: Separate joystick and blue floating menu for the Andromeda development fork, plus system-wide simulated-location flag hiding.
 Maintainer: Andromeda development fork
