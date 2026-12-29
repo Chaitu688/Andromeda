@@ -53,7 +53,7 @@ chmod 644 "$stage/DEBIAN/control" "$lib/AndromedaOverlay.plist" \
 plutil -lint "$lib/AndromedaOverlay.plist" \
   "$lib/AndromedaStealth.plist" \
   "$stage/var/jb/Library/LaunchDaemons/com.chaitu.andromeda.overlay.plist"
-dpkg-deb --root-owner-group -Zgzip --build "$stage" build/artifacts/Andromeda-overlay_0.3.1_iphoneos-arm64.deb
+dpkg-deb --root-owner-group -Zgzip --build "$stage" build/artifacts/Andromeda-overlay_0.3.2_iphoneos-arm64.deb
 {
   echo "Revision: $(git rev-parse HEAD)"
   xcodebuild -version

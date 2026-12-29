@@ -73,4 +73,32 @@ check(timed.handle(.init(operation: .timer, duration: 0)).timerRemaining == 0, "
 clock = 200
 timed.expireIfNeeded()
 check(timerStops == 1, "Cancelled timer cannot stop a later session")
+var hideUpdates: [OverlayPosition] = []
+var hideStops = 0
+var hideVisibility: [Bool] = []
+let detachable = OverlayState(apply: { hideUpdates.append($0) }, stop: { hideStops += 1 },
+                              visibility: { hideVisibility.append($0) }, now: { 200 })
+var activeCommand = valid
+activeCommand.duration = 45
+let active = detachable.handle(activeCommand)
+let lastMove = OverlayCommand(operation: .move, generation: active.generation,
+                              latitude: 53, longitude: -2, altitude: 12)
+check(detachable.handle(lastMove).ok, "Move before hiding the overlay")
+check(!detachable.handle(.init(operation: .hide, generation: "stale")).ok,
+      "A stale session cannot hide the active overlay")
+let hidden = detachable.handle(.init(operation: .hide, generation: active.generation))
+check(hidden.ok && !hidden.overlayEnabled && hidden.generation == nil && hideVisibility.last == false,
+      "Hide closes the controls and invalidates their session")
+check(hidden.latitude == 53 && hidden.longitude == -2 && hidden.altitude == 12
+      && hidden.timerRemaining == 45 && hideStops == 0 && hideUpdates.count == 2,
+      "Hide holds coordinates and timer without stopping or reapplying simulation")
+check(!detachable.handle(lastMove).ok, "Old movement cannot change a hidden location")
+let resumed = detachable.handle(.init(operation: .show))
+check(resumed.ok && resumed.overlayEnabled && resumed.generation != active.generation
+      && resumed.latitude == 53 && hideVisibility.last == true && hideUpdates.count == 2,
+      "Reopen uses the held location without reapplying it")
+check(detachable.handle(.init(operation: .stop)).ok && hideStops == 1,
+      "Explicit Stop still restores real location")
+check(!detachable.handle(.init(operation: .show)).ok, "A stopped session cannot be reopened")
+
 print("Passed \(checks) overlay protocol/state checks")

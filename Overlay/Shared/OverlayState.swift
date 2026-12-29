@@ -72,6 +72,22 @@ final class OverlayState {
             }
             stop()
             return reply()
+        case .hide:
+            guard overlay, let current = generation, current == command.generation else {
+                return reply(false, "Overlay session ended")
+            }
+            overlay = false
+            generation = nil
+            visibility(false)
+            return reply()
+        case .show:
+            guard position != nil else { return reply(false, "No simulated location to resume") }
+            if !overlay {
+                overlay = true
+                generation = UUID().uuidString
+            }
+            visibility(true)
+            return reply()
         case .activate, .set:
             guard command.validLocation else { return reply(false, "Invalid location") }
             if let duration = command.duration, !validDuration(duration) {

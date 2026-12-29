@@ -1,6 +1,12 @@
 import SwiftUI
 import UIKit
 
+final class FeedProgress: ObservableObject {
+    static let shared = FeedProgress()
+    @Published var visited = Set<String>()
+    @Published var message: String?
+}
+
 struct FeedPreview: View {
     private enum Mode: String, CaseIterable, Identifiable {
         case spawns = "Spawns"
@@ -8,7 +14,7 @@ struct FeedPreview: View {
         var id: Self { self }
     }
 
-    private struct Entry: Identifiable {
+    struct Entry: Identifiable {
         let name: String
         let stat: Int
         let minutes: Int
@@ -29,6 +35,7 @@ struct FeedPreview: View {
         ]
     ]
 
+    @ObservedObject private var progress = FeedProgress.shared
     @AppStorage("AndromedaDemoFeedMode") private var savedMode = Mode.spawns.rawValue
     @AppStorage("AndromedaDemoMinimumIV") private var minimumIV = 0
     @AppStorage("AndromedaDemoMinimumRaidTier") private var minimumTier = 1
@@ -42,7 +49,19 @@ struct FeedPreview: View {
 
     private var mode: Mode { Mode(rawValue: savedMode) ?? .spawns }
     private var entries: [Entry] {
-        (Self.samples[mode] ?? []).filter { $0.stat >= (mode == .spawns ? minimumIV : minimumTier) }
+        Self.remaining(mode: mode, minimum: mode == .spawns ? minimumIV : minimumTier,
+                       visited: progress.visited)
+    }
+
+    private static func remaining(mode: Mode, minimum: Int, visited: Set<String>) -> [Entry] {
+        (samples[mode] ?? []).filter { $0.stat >= minimum && !visited.contains($0.id) }
+    }
+
+    static func nextOverlayEntry(defaults: UserDefaults = .standard) -> Entry? {
+        let mode = Mode(rawValue: defaults.string(forKey: "AndromedaDemoFeedMode") ?? "") ?? .spawns
+        let minimum = mode == .spawns ? defaults.integer(forKey: "AndromedaDemoMinimumIV")
+            : max(1, defaults.integer(forKey: "AndromedaDemoMinimumRaidTier"))
+        return remaining(mode: mode, minimum: minimum, visited: FeedProgress.shared.visited).first
     }
 
     var body: some View {
@@ -76,8 +95,11 @@ struct FeedPreview: View {
                 }
             }
 
+            if let message = progress.message {
+                Text(message).font(.footnote).foregroundStyle(.secondary)
+            }
             if entries.isEmpty {
-                Text("No results match your filters.").foregroundStyle(.secondary)
+                Text("No more items match your filters.").foregroundStyle(.secondary)
             }
 
             ForEach(entries) { entry in
@@ -103,7 +125,7 @@ struct FeedPreview: View {
                 Divider()
             }
 
-            if let selected = selected {
+            if let selected = selected, entries.contains(where: { $0.id == selected.id }) {
                 Text(selected.name).fontWeight(.semibold)
                 Text(selected.coordinates).font(.system(.footnote, design: .monospaced))
                 Button(copied ? "Coordinates copied" : "Copy coordinates") {

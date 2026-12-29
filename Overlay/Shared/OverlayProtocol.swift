@@ -1,7 +1,7 @@
 import Foundation
 
 enum OverlayOperation: String, Codable {
-    case status, activate, set, move, pause, stop, timer
+    case status, activate, set, move, pause, show, hide, stop, timer
 }
 
 struct OverlayCommand: Codable {

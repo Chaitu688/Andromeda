@@ -382,15 +382,22 @@ struct LocSimView: View {
                 }
             }
         case .floatingJoystick:
-            if overlayActive {
-                stopSimulation()
-            } else {
-                guard OverlayClient.request(.init(operation: .status))?.ok == true else {
+            guard let current = OverlayClient.request(.init(operation: .status)), current.ok else {
+                UIApplication.shared.alert(title: "Floating joystick", body:
+                    "Install or restart the Andromeda Overlay companion package, then try Float again.")
+                return
+            }
+            if current.overlayEnabled, let generation = current.generation {
+                guard let reply = OverlayClient.request(.init(operation: .hide, generation: generation)), reply.ok else {
+                    refreshOverlayState()
                     UIApplication.shared.alert(title: "Floating joystick", body:
-                        "Install the Andromeda Overlay companion package, respring, then try Float again.")
+                        "Could not hide Float. Check that the updated overlay package is installed.")
                     return
                 }
-                if routeSimulator.isSimulating {
+                refreshOverlayState()
+            } else {
+                let wasRouting = routeSimulator.isSimulating
+                if wasRouting {
                     if let position = routeSimulator.currentPosition {
                         lat = position.latitude
                         long = position.longitude
@@ -398,11 +405,16 @@ struct LocSimView: View {
                     routeSimulator.stopSimulation()
                 }
                 joystickActive = false
-                LocSimManager.stopLocSim()
-                let reply = OverlayClient.request(.init(operation: .activate,
+                let reply: OverlayReply?
+                if current.latitude != nil && !wasRouting {
+                    reply = OverlayClient.request(.init(operation: .show))
+                } else {
+                    LocSimManager.stopLocSim()
+                    reply = OverlayClient.request(.init(operation: .activate,
                                                         latitude: lat, longitude: long,
                                                         altitude: Double(altitude) ?? 0,
                                                         duration: timerActive ? Double(timerRemaining) : 0))
+                }
                 overlayActive = reply?.ok == true
                 if !overlayActive {
                     UIApplication.shared.alert(title: "Floating joystick", body:
@@ -444,7 +456,7 @@ struct LocSimView: View {
             return
         }
         overlayActive = state.overlayEnabled
-        if state.overlayEnabled, let latitude = state.latitude, let longitude = state.longitude {
+        if let latitude = state.latitude, let longitude = state.longitude {
             lat = latitude
             long = longitude
             joystickCoordinate = .init(latitude: latitude, longitude: longitude)

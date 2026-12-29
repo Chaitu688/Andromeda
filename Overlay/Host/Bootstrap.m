@@ -14,7 +14,7 @@
 + (void)togglePause;
 + (void)pause;
 + (void)resume;
-+ (void)stop;
++ (BOOL)teleportToNextFeed;
 @end
 static Class<AJOverlayCreating> Factory(void) {
     return (Class<AJOverlayCreating>)NSClassFromString(@"AJOverlayFactory");
@@ -146,8 +146,8 @@ static BOOL DeviceLocked(void) {
     self.feedButton.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
     self.feedButton.layer.cornerRadius = 22;
     self.feedButton.accessibilityLabel = @"Feed";
-    self.feedButton.accessibilityHint = @"Opens the sample feed. Touch and hold for filters.";
-    [self.feedButton addTarget:self action:@selector(toggleFeed) forControlEvents:UIControlEventTouchUpInside];
+    self.feedButton.accessibilityHint = @"Teleports to the next sample result. Touch and hold to choose the feed mode or filters.";
+    [self.feedButton addTarget:self action:@selector(advanceFeed) forControlEvents:UIControlEventTouchUpInside];
     UILongPressGestureRecognizer *holdFeed = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(holdFeed:)];
     [self.feedButton addGestureRecognizer:holdFeed];
     [self.view addSubview:self.feedButton];
@@ -175,8 +175,8 @@ static BOOL DeviceLocked(void) {
         [self.joystick didMoveToParentViewController:self];
     }
 
-    NSArray *symbols = @[@"mappin.and.ellipse", @"speedometer", @"slider.horizontal.3", @"gamecontroller", @"pause.fill", @"stop.fill", @"map.fill"];
-    NSArray *labels = @[@"Teleport", @"Speed", @"Appearance", @"Show joystick", @"Pause", @"Stop", @"Map"];
+    NSArray *symbols = @[@"mappin.and.ellipse", @"speedometer", @"slider.horizontal.3", @"gamecontroller", @"pause.fill", @"map.fill"];
+    NSArray *labels = @[@"Teleport", @"Speed", @"Appearance", @"Show joystick", @"Pause", @"Map"];
     NSMutableArray *buttons = [NSMutableArray new];
     for (NSInteger i = 0; i < labels.count; i++) {
         AJMenuButton *button = [[AJMenuButton alloc] initWithFrame:CGRectZero];
@@ -249,7 +249,7 @@ static BOOL DeviceLocked(void) {
     [self.bubble setImage:[UIImage systemImageNamed:self.expanded ? @"xmark" : @"location.fill"] forState:UIControlStateNormal];
     self.bubble.accessibilityLabel = self.expanded ? @"Collapse floating controls" : @"Expand floating controls";
     NSInteger count = self.actions.count;
-    // Keep all seven actions reachable on short landscape screens.
+    // Keep the actions reachable on short landscape screens.
     NSInteger columns = count * 52 - 8 > area.size.height - 12 ? 2 : 1;
     NSInteger rows = (count + columns - 1) / columns;
     CGFloat height = rows * 52 - 8;
@@ -319,9 +319,8 @@ static BOOL DeviceLocked(void) {
     [Factory() showSection:showFilters ? @"feed-filters" : @"feed"];
     [self layoutControls];
 }
-- (void)toggleFeed {
-    if (self.feedVisible) [self closeOptions];
-    else [self openFeedShowingFilters:NO];
+- (void)advanceFeed {
+    if (![Factory() teleportToNextFeed]) [self openFeedShowingFilters:NO];
 }
 - (void)holdFeed:(UILongPressGestureRecognizer *)gesture {
     if (gesture.state == UIGestureRecognizerStateBegan) [self openFeedShowingFilters:YES];
@@ -338,15 +337,10 @@ static BOOL DeviceLocked(void) {
         [Factory() toggleJoystick];
     } else if (sender.tag == 4) {
         [Factory() togglePause];
-    } else if (sender.tag == 6) {
+    } else if (sender.tag == 5) {
         [Factory() showSection:@"map"];
         self.cardTitle.text = @"Map";
         self.optionsVisible = YES;
-    } else {
-        requestedVisible = NO;
-        self.view.window.hidden = YES;
-        [Factory() stop];
-        return;
     }
     [self layoutControls];
     [self resumeInput];

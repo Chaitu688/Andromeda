@@ -43,6 +43,7 @@ private final class OverlaySession: ObservableObject {
                 guard let reply = reply, reply.ok, reply.overlayEnabled,
                       let token = reply.generation, let lat = reply.latitude,
                       let lon = reply.longitude else {
+                    self.generation = nil
                     self.message = "Enable Float in Andromeda"
                     return
                 }
@@ -105,13 +106,16 @@ private final class OverlaySession: ObservableObject {
     var canTeleport: Bool { generation != nil && !busy }
     var readyToTeleport: Bool { target != nil && canTeleport }
 
-    func teleport(to point: FloatingCoordinate) {
-        target = point
-        teleport()
+    func teleport() {
+        guard let point = target else { return }
+        teleport(to: point)
     }
 
-    func teleport() {
-        guard let point = target, let token = generation, !busy else { return }
+    func teleport(to point: FloatingCoordinate, completion: ((Bool) -> Void)? = nil) {
+        guard let token = generation, !busy else {
+            completion?(false)
+            return
+        }
         pause()
         busy = true
         let request = revision
@@ -122,31 +126,20 @@ private final class OverlaySession: ObservableObject {
                                                     altitude: height))
             DispatchQueue.main.async {
                 self.busy = false
-                guard request == self.revision else { return }
-                guard reply?.ok == true else {
-                    self.message = reply?.message ?? "Could not reach location service"
-                    return
+                let succeeded = reply?.ok == true
+                if request == self.revision {
+                    self.message = succeeded ? "Teleported" : (reply?.message ?? "Could not reach location service")
+                    if succeeded {
+                        self.coordinate = .init(latitude: point.latitude, longitude: point.longitude)
+                        self.reset = UUID()
+                    }
+                    self.refreshAfterConfiguration()
                 }
-                self.coordinate = .init(latitude: point.latitude, longitude: point.longitude)
-                self.reset = UUID()
-                self.message = "Teleported"
-                self.refreshAfterConfiguration()
+                completion?(succeeded)
             }
         }
     }
 
-    func stop() {
-        let token = generation
-        pause()
-        queue.async {
-            if let token = token {
-                _ = OverlayClient.request(.init(operation: .stop, generation: token))
-            } else if let current = OverlayClient.request(.init(operation: .status)),
-                      current.overlayEnabled, let token = current.generation {
-                _ = OverlayClient.request(.init(operation: .stop, generation: token))
-            }
-        }
-    }
 }
 
 private struct OverlayStick: View {
@@ -416,5 +409,23 @@ public final class OverlayFactory: NSObject {
     }
     @objc public static func pause() { session.pause() }
     @objc public static func resume() { session.refresh() }
-    @objc public static func stop() { session.stop() }
+    @objc public static func teleportToNextFeed() -> Bool {
+        if session.busy { return true }
+        let progress = FeedProgress.shared
+        guard session.canTeleport else {
+            progress.message = "Float is connecting. Try again in a moment."
+            return false
+        }
+        guard let entry = FeedPreview.nextOverlayEntry(), let coordinate = CoordinateInput.parse(entry.coordinates) else {
+            progress.message = nil
+            return false
+        }
+        session.teleport(to: coordinate) { succeeded in
+            if succeeded { progress.visited.insert(entry.id) }
+            progress.message = succeeded ? "Teleported to \(entry.name)" : "Teleport failed. The item is still available."
+            let feedback = UINotificationFeedbackGenerator()
+            feedback.notificationOccurred(succeeded ? .success : .error)
+        }
+        return true
+    }
 }
